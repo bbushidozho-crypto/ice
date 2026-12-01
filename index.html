@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Виджет расписания уроков</title>
+  <style>
+    :root {
+      --bg-start: #c87a19;
+      --bg-end: #763e04;
+      --accent-soft: rgba(255, 255, 255, 0.14);
+      --accent-card: rgba(0, 0, 0, 0.16);
+      --text-main: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.78);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #14161a;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px 40px;
+      gap: 20px;
+    }
+
+    /* Виджет в стиле iOS */
+    .widget-wrapper {
+      width: 100%;
+      max-width: 440px;
+      user-select: none;
+    }
+
+    .ios-widget {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2.12 / 1;
+      min-height: 205px;
+      border-radius: 34px;
+      background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+      padding: 18px 18px 16px 22px;
+      display: grid;
+      grid-template-columns: 1.12fr 0.95fr;
+      gap: 14px;
+      box-shadow:
+        0 22px 45px rgba(0, 0, 0, 0.48),
+        inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+      transition: background 0.35s ease;
+    }
+
+    /* Левая колонка виджета */
+    .widget-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .widget-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .current-lesson-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .lesson-icon-box {
+      width: 56px;
+      height: 56px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.25),
+        0 6px 14px rgba(0, 0, 0, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      flex-shrink: 0;
+    }
+
+    .current-lesson-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+    }
+
+    .current-lesson-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .room-pill {
+      display: inline-block;
+      background: rgba(0, 0, 0, 0.24);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .time-block {
+      margin-top: 2px;
+    }
+
+    .lesson-time-big {
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .day-subtitle {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .dots-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 6px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.32);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .dot.active {
+      background: #ffffff;
+      transform: scale(1.22);
+    }
+
+    /* Правая колонка «ДАЛЬШЕ» */
+    .widget-right {
+      background: var(--accent-card);
+      border-radius: 22px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .next-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .next-item {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .next-item-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .next-item-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .empty-state {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    /* Панель управления и настроек */
+    .controls-panel {
+      width: 100%;
+      max-width: 440px;
+      background: #1f2229;
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9aa3b2;
+      margin-bottom: 10px;
+    }
+
+    /* Палитра цветов */
+    .color-presets {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .swatch.selected {
+      border-color: #fff;
+      transform: scale(1.12);
+    }
+
+    .custom-colors {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .custom-colors input[type="color"] {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    /* Выбор дня для редактирования */
+    .day-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .day-tab {
+      background: #2a2e38;
+      color: #cfd6e3;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .day-tab.active {
+      background: #ffffff;
+      color: #14161a;
+    }
+
+    /* Список уроков в редакторе */
+    .editor-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .editor-row {
+      background: #282c36;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .editor-row-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .editor-row-text {
+      min-width: 0;
+    }
+
+    .editor-row-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .editor-row-meta {
+      font-size: 12px;
+      color: #9aa3b2;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-icon {
+      background: #353a47;
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-icon.danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+    }
+
+    /* Форма добавления/редактирования урока */
+    .lesson-form {
+      display: grid;
+      grid-template-columns: 56px 1fr 1fr;
+      gap: 8px;
+      background: #262a33;
+      padding: 12px;
+      border-radius: 16px;
+    }
+
+    .lesson-form input,
+    .lesson-form select {
+      width: 100%;
+      background: #1a1d24;
+      border: 1px solid #383e4d;
+      color: #fff;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .lesson-form .full-span {
+      grid-column: span 2;
+    }
+
+    .btn-save {
+      grid-column: span 3;
+      background: #ffffff;
+      color: #14161a;
+      border: none;
+      border-radius: 12px;
+      padding: 11px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 390px) {
+      .ios-widget {
+        padding: 15px 14px 14px 16px;
+        border-radius: 28px;
+      }
+      .lesson-icon-box {
+        width: 48px;
+        height: 48px;
+        font-size: 26px;
+      }
+      .lesson-time-big {
+        font-size: 22px;
+      }
+      .current-lesson-title {
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ВИДЖЕТ -->
+  <div class="widget-wrapper">
+    <div class="ios-widget" id="widgetCard">
+      <div class="widget-left">
+        <div>
+          <div class="widget-label" id="widgetStatusLabel">СЛЕДУЮЩИЙ УРОК</div>
+          <div class="current-lesson-row">
+            <div class="lesson-icon-box" id="mainIcon">🏛️</div>
+            <div class="current-lesson-info">
+              <div class="current-lesson-title" id="mainTitle">История</div>
+              <div class="room-pill" id="mainRoom">каб. 55</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="time-block">
+          <div class="lesson-time-big" id="mainTime">8:30 – 9:10</div>
+          <div class="day-subtitle" id="mainDayLabel">Понедельник</div>
+          <div class="dots-row" id="dotsContainer"></div>
+        </div>
+      </div>
+
+      <div class="widget-right">
+        <div class="widget-label">ДАЛЬШЕ</div>
+        <div class="next-list" id="nextLessonsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ И РЕДАКТОР -->
+  <div class="controls-panel">
+    <div>
+      <div class="section-title">Цвет панели</div>
+      <div class="color-presets" id="colorPresets">
+        <button class="swatch selected" data-start="#c87a19" data-end="#763e04" style="background: linear-gradient(135deg, #c87a19, #763e04);" title="Янтарный"></button>
+        <button class="swatch" data-start="#2563eb" data-end="#1e3a8a" style="background: linear-gradient(135deg, #2563eb, #1e3a8a);" title="Синий"></button>
+        <button class="swatch" data-start="#059669" data-end="#064e3b" style="background: linear-gradient(135deg, #059669, #064e3b);" title="Изумрудный"></button>
+        <button class="swatch" data-start="#7c3aed" data-end="#4c1d95" style="background: linear-gradient(135deg, #7c3aed, #4c1d95);" title="Фиолетовый"></button>
+        <button class="swatch" data-start="#e11d48" data-end="#881337" style="background: linear-gradient(135deg, #e11d48, #881337);" title="Рубиновый"></button>
+        <button class="swatch" data-start="#334155" data-end="#0f172a" style="background: linear-gradient(135deg, #334155, #0f172a);" title="Графитовый"></button>
+        <div class="custom-colors" title="Свой градиент">
+          <input type="color" id="colorStartPicker" value="#c87a19" />
+          <input type="color" id="colorEndPicker" value="#763e04" />
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Редактор расписания</div>
+      <div class="day-tabs" id="dayTabs"></div>
+    </div>
+
+    <div class="editor-list" id="editorList"></div>
+
+    <form class="lesson-form" id="lessonForm">
+      <select id="inputIcon" aria-label="Иконка">
+        <option value="🏛️">🏛️</option>
+        <option value="➗">➗</option>
+        <option value="🎨">🎨</option>
+        <option value="🇬🇧">🇬🇧</option>
+        <option value="📖">📖</option>
+        <option value="✍️">✍️</option>
+        <option value="🧬">🧬</option>
+        <option value="⚗️">⚗️</option>
+        <option value="🧲">🧲</option>
+        <option value="🌍">🌍</option>
+        <option value="💻">💻</option>
+        <option value="🏃">🏃</option>
+        <option value="🎵">🎵</option>
+      </select>
+      <input type="text" id="inputName" class="full-span" placeholder="Предмет (напр. Алгебра)" required />
+      <input type="text" id="inputStart" placeholder="Начало (8:30)" required />
+      <input type="text" id="inputEnd" placeholder="Конец (9:10)" required />
+      <input type="text" id="inputRoom" placeholder="Кабинет (55)" required />
+      <button type="submit" class="btn-save" id="submitBtn">Добавить урок</button>
+    </form>
+  </div>
+
+  <script>
+    const DAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+    const SHORT_DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+    const STORAGE_KEY = "ios_schedule_widget_v1";
+
+    const DEFAULT_DATA = {
+      theme: { start: "#c87a19", end: "#763e04" },
+      schedule: [
+        [
+          { icon: "🏛️", name: "История", start: "8:30", end: "9:10", room: "55" },
+          { icon: "➗", name: "Алгебра", start: "9:20", end: "10:00", room: "3" },
+          { icon: "🎨", name: "ИЗО", start: "10:20", end: "11:00", room: "30" },
+          { icon: "🇬🇧", name: "Английский", start: "11:20", end: "12:00", room: "46, 58, 18" }
+        ],
+        [
+          { icon: "📖", name: "Литература", start: "8:30", end: "9:10", room: "14" },
+          { icon: "🧬", name: "Биология", start: "9:20", end: "10:00", room: "27" },
+          { icon: "💻", name: "Информатика", start: "10:20", end: "11:00", room: "12" },
+          { icon: "🏃", name: "Физкультура", start: "11:20", end: "12:00", room: "Спортзал" }
+        ],
+        [
+          { icon: "🧲", name: "Физика", start: "8:30", end: "9:10", room: "34" },
+          { icon: "✍️", name: "Русский язык", start: "9:20", end: "10:00", room: "14" },
+          { icon: "🌍", name: "География", start: "10:20", end: "11:00", room: "41" },
+          { icon: "🇬🇧", name: "Английский", start: "11:20", end: "12:00", room: "46" }
+        ],
+        [
+          { icon: "⚗️", name: "Химия", start: "8:30", end: "9:10", room: "38" },
+          { icon: "➗", name: "Геометрия", start: "9:20", end: "10:00", room: "3" },
+          { icon: "🏛️", name: "Обществознание", start: "10:20", end: "11:00", room: "55" },
+          { icon: "🎵", name: "Музыка", start: "11:20", end: "12:00", room: "8" }
+        ],
+        [
+          { icon: "✍️", name: "Русский язык", start: "8:30", end: "9:10", room: "14" },
+          { icon: "➗", name: "Алгебра", start: "9:20", end: "10:00", room: "3" },
+          { icon: "💻", name: "Информатика", start: "10:20", end: "11:00", room: "12" },
+          { icon: "🏃", name: "Физкультура", start: "11:20", end: "12:00", room: "Спортзал" }
+        ],
+        [
+          { icon: "📖", name: "Литература", start: "9:00", end: "9:40", room: "14" },
+          { icon: "🇬🇧", name: "Английский", start: "9:50", end: "10:30", room: "46" },
+          { icon: "🎨", name: "Технология", start: "10:45", end: "11:25", room: "5" }
+        ]
+      ]
+    };
+
+    let state = loadState();
+    let selectedDay = getInitialDayIndex();
+    let editingIndex = null;
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && Array.isArray(saved.schedule) && saved.theme) return saved;
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getInitialDayIndex() {
+      const jsDay = new Date().getDay(); // 0 = Вс, 1 = Пн ... 6 = Сб
+      if (jsDay === 0) return 0;
+      return Math.min(jsDay - 1, 5);
+    }
+
+    function parseMinutes(timeStr) {
+      const parts = String(timeStr).trim().split(":");
+      if (parts.length !== 2) return 0;
+      return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+    }
+
+    function applyTheme(start, end) {
+      state.theme = { start, end };
+      document.documentElement.style.setProperty("--bg-start", start);
+      document.documentElement.style.setProperty("--bg-end", end);
+      document.getElementById("colorStartPicker").value = start;
+      document.getElementById("colorEndPicker").value = end;
+
+      document.querySelectorAll(".swatch").forEach((btn) => {
+        const match = btn.dataset.start.toLowerCase() === start.toLowerCase() &&
+                      btn.dataset.end.toLowerCase() === end.toLowerCase();
+        btn.classList.toggle("selected", match);
+      });
+      saveState();
+    }
+
+    function getDayContextLabel(dayIndex) {
+      const now = new Date();
+      const jsDay = now.getDay();
+      const todayIdx = jsDay === 0 ? -1 : jsDay - 1;
+      const tomorrowIdx = jsDay === 6 ? 0 : (jsDay === 0 ? 0 : todayIdx + 1);
+
+      if (dayIndex === todayIdx) return "Сегодня";
+      if (dayIndex === tomorrowIdx) return "Завтра";
+      return DAYS[dayIndex];
+    }
+
+    function renderWidget() {
+      const lessons = [...(state.schedule[selectedDay] || [])].sort(
+        (a, b) => parseMinutes(a.start) - parseMinutes(b.start)
+      );
+
+      const now = new Date();
+      const jsDay = now.getDay();
+      const todayIdx = jsDay === 0 ? -1 : jsDay - 1;
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      let currentIdx = 0;
+      let statusText = "СЛЕДУЮЩИЙ УРОК";
+
+      if (selectedDay === todayIdx && lessons.length > 0) {
+        const activeOrUpcoming = lessons.findIndex((l) => parseMinutes(l.end) > nowMinutes);
+        if (activeOrUpcoming !== -1) {
+          currentIdx = activeOrUpcoming;
+          const activeLesson = lessons[currentIdx];
+          if (nowMinutes >= parseMinutes(activeLesson.start)) {
+            statusText = "СЕЙЧАС ИДЁТ";
+          }
+        } else {
+          statusText = "УРОКИ ЗАКОНЧИЛИСЬ";
+          currentIdx = lessons.length - 1;
+        }
+      }
+
+      document.getElementById("widgetStatusLabel").textContent = statusText;
+      document.getElementById("mainDayLabel").textContent = getDayContextLabel(selectedDay);
+
+      if (lessons.length === 0) {
+        document.getElementById("mainIcon").textContent = "🎉";
+        document.getElementById("mainTitle").textContent = "Выходной";
+        document.getElementById("mainRoom").textContent = "уроков нет";
+        document.getElementById("mainTime").textContent = "— : —";
+        document.getElementById("nextLessonsList").innerHTML =
+          `<div class="empty-state">На этот день уроки не добавлены</div>`;
+      } else {
+        const mainLesson = lessons[currentIdx];
+        document.getElementById("mainIcon").textContent = mainLesson.icon;
+        document.getElementById("mainTitle").textContent = mainLesson.name;
+        document.getElementById("mainRoom").textContent = `каб. ${mainLesson.room}`;
+        document.getElementById("mainTime").textContent = `${mainLesson.start} – ${mainLesson.end}`;
+
+        const upcoming = lessons.slice(currentIdx + 1, currentIdx + 4);
+        const nextContainer = document.getElementById("nextLessonsList");
+
+        if (upcoming.length === 0) {
+          nextContainer.innerHTML = `<div class="empty-state">Больше уроков нет</div>`;
+        } else {
+          nextContainer.innerHTML = upcoming
+            .map(
+              (item) => `
+              <div class="next-item">
+                <div class="next-item-top">
+                  <span>${item.icon}</span>
+                  <span>${escapeHtml(item.name)}</span>
+                </div>
+                <div class="next-item-sub">${escapeHtml(item.start)} · каб. ${escapeHtml(item.room)}</div>
+              </div>
+            `
+            )
+            .join("");
+        }
+      }
+
+      // Точки дней недели
+      const dotsContainer = document.getElementById("dotsContainer");
+      dotsContainer.innerHTML = DAYS.map(
+        (_, idx) =>
+          `<button class="dot ${idx === selectedDay ? "active" : ""}" data-day="${idx}" aria-label="${DAYS[idx]}"></button>`
+      ).join("");
+
+      dotsContainer.querySelectorAll(".dot").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          selectDay(Number(dot.dataset.day));
+        });
+      });
+    }
+
+    function renderEditor() {
+      const tabsContainer = document.getElementById("dayTabs");
+      tabsContainer.innerHTML = SHORT_DAYS.map(
+        (label, idx) =>
+          `<button class="day-tab ${idx === selectedDay ? "active" : ""}" data-day="${idx}">${label}</button>`
+      ).join("");
+
+      tabsContainer.querySelectorAll(".day-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          selectDay(Number(tab.dataset.day));
+        });
+      });
+
+      const listContainer = document.getElementById("editorList");
+      const lessons = state.schedule[selectedDay] || [];
+
+      if (lessons.length === 0) {
+        listContainer.innerHTML = `<div class="empty-state" style="text-align:center;padding:8px 0;">Список уроков пуст. Добавьте первый урок ниже.</div>`;
+        return;
+      }
+
+      listContainer.innerHTML = lessons
+        .map(
+          (item, idx) => `
+          <div class="editor-row">
+            <div class="editor-row-info">
+              <span style="font-size:22px;">${item.icon}</span>
+              <div class="editor-row-text">
+                <div class="editor-row-title">${escapeHtml(item.name)}</div>
+                <div class="editor-row-meta">${escapeHtml(item.start)} – ${escapeHtml(item.end)} · каб. ${escapeHtml(item.room)}</div>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn-icon" onclick="startEdit(${idx})">Изменить</button>
+              <button class="btn-icon danger" onclick="deleteLesson(${idx})">✕</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function selectDay(dayIndex) {
+      selectedDay = dayIndex;
+      editingIndex = null;
+      resetForm();
+      renderWidget();
+      renderEditor();
+    }
+
+    function startEdit(index) {
+      const lesson = state.schedule[selectedDay][index];
+      if (!lesson) return;
+      editingIndex = index;
+      document.getElementById("inputIcon").value = lesson.icon;
+      document.getElementById("inputName").value = lesson.name;
+      document.getElementById("inputStart").value = lesson.start;
+      document.getElementById("inputEnd").value = lesson.end;
+      document.getElementById("inputRoom").value = lesson.room;
+      document.getElementById("submitBtn").textContent = "Сохранить изменения";
+    }
+
+    function deleteLesson(index) {
+      state.schedule[selectedDay].splice(index, 1);
+      if (editingIndex === index) {
+        editingIndex = null;
+        resetForm();
+      }
+      saveState();
+      renderWidget();
+      renderEditor();
+    }
+
+    function resetForm() {
+      document.getElementById("lessonForm").reset();
+      document.getElementById("submitBtn").textContent = "Добавить урок";
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Обработка формы
+    document.getElementById("lessonForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const newLesson = {
+        icon: document.getElementById("inputIcon").value,
+        name: document.getElementById("inputName").value.trim(),
+        start: document.getElementById("inputStart").value.trim(),
+        end: document.getElementById("inputEnd").value.trim(),
+        room: document.getElementById("inputRoom").value.trim()
+      };
+
+      if (!state.schedule[selectedDay]) state.schedule[selectedDay] = [];
+
+      if (editingIndex !== null) {
+        state.schedule[selectedDay][editingIndex] = newLesson;
+        editingIndex = null;
+      } else {
+        state.schedule[selectedDay].push(newLesson);
+      }
+
+      state.schedule[selectedDay].sort((a, b) => parseMinutes(a.start) - parseMinutes(b.start));
+      saveState();
+      resetForm();
+      renderWidget();
+      renderEditor();
+    });
+
+    // Обработка цветов
+    document.querySelectorAll(".swatch").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyTheme(btn.dataset.start, btn.dataset.end);
+      });
+    });
+
+    document.getElementById("colorStartPicker").addEventListener("input", (e) => {
+      applyTheme(e.target.value, state.theme.end);
+    });
+
+    document.getElementById("colorEndPicker").addEventListener("input", (e) => {
+      applyTheme(state.theme.start, e.target.value);
+    });
+
+    // Свайпы по виджету для переключения дней
+    let touchStartX = 0;
+    const widgetCard = document.getElementById("widgetCard");
+    widgetCard.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    widgetCard.addEventListener("touchend", (e) => {
+      const diff = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(diff) > 40) {
+        if (diff < 0) {
+          selectDay((selectedDay + 1) % DAYS.length);
+        } else {
+          selectDay((selectedDay - 1 + DAYS.length) % DAYS.length);
+        }
+      }
+    }, { passive: true });
+
+    // Инициализация
+    applyTheme(state.theme.start, state.theme.end);
+    renderWidget();
+    renderEditor();
+    setInterval(renderWidget, 30000);
+  </script>
+</body>
+</html>
